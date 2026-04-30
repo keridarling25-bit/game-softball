@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Softball Game</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; background-color: #222; font-family: Arial, sans-serif; overflow: hidden; }
+        #gameContainer { position: relative; width: 100%; max-width: 800px; height: 600px; }
+        #gameCanvas { display: block; width: 100%; height: 100%; background-color: #90EE90; border: 3px solid #333; cursor: crosshair; }
+        #score { position: absolute; top: 20px; left: 20px; font-size: 28px; font-weight: bold; color: #333; z-index: 10; background-color: rgba(255, 255, 255, 0.9); padding: 10px 20px; border-radius: 8px; }
+        #instructions { position: absolute; bottom: 20px; left: 20px; font-size: 14px; color: #555; background-color: rgba(255, 255, 255, 0.85); padding: 15px; border-radius: 8px; max-width: 300px; z-index: 10; }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div id="score">Score: 0</div>
+        <div id="instructions"><strong>How to Play:</strong><br>Click to swing! Time it right to hit the yellow softball.</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 800;
+        canvas.height = 600;
+
+        let score = 0;
+        let ballHit = false;
+        let swinging = false;
+        let swingAngle = 0;
+
+        const batter = { x: 400, y: 540 };
+        const pitcher = { x: 400, y: 60 };
+        const ball = { x: 400, y: 60, radius: 10, vx: 0, vy: 5, speed: 5 };
+
+        canvas.addEventListener('mousedown', () => { if (!swinging) swinging = true; });
+
+        function pointToLineDistance(px, py, x1, y1, x2, y2) {
+            const A = px - x1, B = py - y1, C = x2 - x1, D = y2 - y1;
+            const dot = A * C + B * D, lenSq = C * C + D * D;
+            let param = lenSq !== 0 ? dot / lenSq : -1;
+            let xx, yy;
+            if (param < 0) { xx = x1; yy = y1; }
+            else if (param > 1) { xx = x2; yy = y2; }
+            else { xx = x1 + param * C; yy = y1 + param * D; }
+            return Math.sqrt((px - xx)**2 + (py - yy)**2);
+        }
+
+        function gameLoop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw Infield
+            ctx.fillStyle = '#D2B48C';
+            ctx.beginPath(); ctx.ellipse(400, 300, 150, 120, 0, 0, Math.PI * 2); ctx.fill();
+
+            // Ball Logic
+            ball.x += ball.vx; ball.y += ball.vy;
+            if (ball.y > 600 || ball.y < -100 || ball.x < -100 || ball.x > 900) {
+                ball.x = 400; ball.y = 60; ball.vx = (Math.random() - 0.5) * 2; ball.vy = ball.speed; ballHit = false;
+            }
+
+            // Swing Logic
+            if (swinging) {
+                swingAngle += 15;
+                const rad = (swingAngle - 135) * Math.PI / 180;
+                const bx = batter.x, by = batter.y - 20;
+                const x1 = bx - Math.cos(rad) * 40, y1 = by - Math.sin(rad) * 40;
+                const x2 = bx + Math.cos(rad) * 40, y2 = by + Math.sin(rad) * 40;
+                
+                if (!ballHit && pointToLineDistance(ball.x, ball.y, x1, y1, x2, y2) < 20) {
+                    ballHit = true; score++; document.getElementById('score').innerText = "Score: " + score;
+                    ball.vy = -8; ball.vx = (Math.random() - 0.5) * 12;
+                }
+                if (swingAngle >= 180) { swinging = false; swingAngle = 0; }
+
+                ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+            }
+
+            // Draw Players & Ball
+            ctx.fillStyle = 'blue'; ctx.fillRect(batter.x-15, batter.y-25, 30, 50);
+            ctx.fillStyle = 'red'; ctx.fillRect(pitcher.x-15, pitcher.y-25, 30, 50);
+            ctx.fillStyle = 'yellow'; ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, 7); ctx.fill(); ctx.stroke();
+
+            requestAnimationFrame(gameLoop);
+        }
+        gameLoop();
+    </script>
+</body>
+</html>
